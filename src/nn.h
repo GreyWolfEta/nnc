@@ -22,6 +22,10 @@
  *  `meta`  "metadata"  information about neural network
  *  `in`    "inside"    its actual data (neurons, weights & biases)
  *
+ *
+ * Pointers to functions provide modularity, so its possible to implement custom
+ * activation function, cost function and softmax, but it is necesity to also provide
+ * their differentiations.
  * 
  */
 typedef struct {
