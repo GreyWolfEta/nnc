@@ -1,39 +1,7 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include <float.h>
-#include <math.h>
-#include <time.h>
+#include "nn.h"
 
 
-
-
-/*
- * Fun Neural Network In C
- * ~~~~~~~~~~~~~~~~~~~~~~~
- *
- * This struct contains all the infromation about the neural network:
- *
- *  `meta`  "metadata"  information about its layer composition
- *  `in`    "inside"    its actual data (neurons, weights & biases)
- *
- * 
- */
-typedef struct {
-    struct {
-        uint64_t  len;
-        uint32_t* layers;
-    } meta;
-    struct {
-        uint64_t len;
-        double* data;
-    } in;
-} NN;
-
-
-
-// ──────────────────────────────────── MATH
+// ──────────────────────────────────── NN's math default implementations
 
 double random_double(double min, double max)
 {
@@ -42,80 +10,59 @@ double random_double(double min, double max)
     return min + (rand() / div);
 }
 
-
 // 
-// Two horizontal asymptotes to make it impossible for `double` to overflow,
-// basically it computes in "float", but it is double, just limited
+// Modified sigmoid, follows formula:
 //
-// ps: I really hope my math won't fail me...
 //
-static const double DOUBLE_ASYMPTOTE_TOP =  DBL_MAX / 2.0;
-static const double DOUBLE_ASYMPTOTE_BOT = -DBL_MAX / 2.0;
-
-
-// 
-// Activation Function
-// ~~~~~~~~~~~~~~~~~~~
-//  a1 = s(w * a0 + b)  ← this 's'
+//           MAX          MAX
+//  y = ~~~~~~~~~~~~~~ - ~~~~~ 
+//        1 + e^-x         2
 //
-// Follows equation:
-// 
-//  y = M_top / ( 1 + 1 / e^{ x * k } ) - (M_top - M_bot) / 2
 //
-// where:
-//  - M are asymtotes ("maximum" and "minimum")
-//  - x is neuron
-//  - k is a kind of bias for this act. func.
+// Where `MAX` is maximum value of type `double`.
 //
-double activation_function(double x, double k)
+double default_fn_activation_function(double x)
 {
-    // @fixme:  make the function less steeper for large 'k'
-    //          f.e.: change it to k/2M, or something like that
-    return ((
-        (double)
-        DOUBLE_ASYMPTOTE_TOP                            //        M_top
-        /                                               // -------------------  
-        (1 + ((double)1.0 / exp(x * k)))                //  1 +  1 / e^{ -xk }
-    )                                                   // 
-    - // minus!                                         //      minus
-    (                                                   //  
-        (double)                                        // 
-        (DOUBLE_ASYMPTOTE_TOP - DOUBLE_ASYMPTOTE_BOT)   //   ΔM
-        /                                               // ------
-        2.0                                             //    2
-    )
-    );
-}
-
-// 
-// Partial differrentiation of activation function with respect to 'x':
-//
-//  dy/dx = M * (??)
-//
-double activation_function_dx(double x, double k)
-{
-    // @todo: implement ds/dx
-    //
-    // Actually, I am not really satisfied with current activation function
-    // because for large 'k' it's too steep.
-    //
-    double e = exp(k * x);
-    return DOUBLE_ASYMPTOTE_TOP * (
-            (double)(k * e)
+    return
+        ((double)
+            DOUBLE_ASYMPTOTE_TOP
             /
-            pow((1 + e), 2)
+            (1 + 1/exp(x))
+            ) -
+        ((double)
+                DOUBLE_ASYMPTOTE_TOP
+                /
+                2
             );
 }
 
-// 
-// Partial differrentiation of activation function with respect to 'k':
-//
-//  dy/dx = M * (??)
-//
-double activation_function_dk(double x, double k)
+
+// differentiated sigmoid
+double default_dfn_activation_function(double x)
 {
-    // @todo: implement ds/dk
 }
+
+// cost
+double default_fn_cost(double x)
+{
+}
+
+// differentiated cost
+double default_dfn_cost(double x)
+{
+}
+
+// softmax
+double default_fn_softmax(double x)
+{
+}
+
+
+// differentiated softmax
+double default_dfn_softmax(double x)
+{
+}
+
 
 
 // ──────────────────────────────────── NN FUNCTIONALITY
@@ -130,15 +77,22 @@ bool init_nn(NN* nn, uint32_t input, const uint64_t len, uint32_t* layers, uint3
     {
         if (i == 0)
         {
-            data_len += input * layers[i] + layers[i] * 4;
+            data_len += input * layers[i] + layers[i] * 3;
         }
         else
         {
-            data_len += layers[i - 1] * layers[i] + layers[i] * 4;
+            data_len += layers[i - 1] * layers[i] + layers[i] * 3;
         }
     }
-    data_len += len > 0 ? layers[len - 1] * output + output * 4: output * 4;
+    data_len += len > 0 ? layers[len - 1] * output + output * 3: output * 3;
     
+    nn->fn_activation_function  = default_fn_activation_function;
+    nn->fn_cost                 = default_fn_cost;
+    nn->fn_softmax              = default_fn_softmax;
+    nn->dfn_activation_function = default_dfn_activation_function;
+    nn->dfn_cost                = default_dfn_cost;
+    nn->dfn_softmax             = default_dfn_softmax;
+
     printf("allocating %zu of uint32\n", layer_count);
     nn->meta.len = layer_count;
     nn->meta.layers = malloc(sizeof(uint32_t) * layer_count);
@@ -236,7 +190,7 @@ void fwd_pass(NN* nn)
     {
         printf("Layer: %lu/%lu\n", l + 1, len_L - 1);   
 
-        // because there's for each neuron: 1 bias, 1 result of act. func. & 'k' parameter
+        // because there's for each neuron: 1 bias, 1 result of act. func. 
         count_N0 = nn->meta.layers[l];
         count_N1 = nn->meta.layers[l + 1];
 
@@ -298,9 +252,8 @@ void fwd_pass(NN* nn)
         {
             // set neuron layer *after* activation
             // n1 (index) + offset (idx_n1 + count_N1)
-            nn->in.data[n1 + idx_n1 + count_N1] = activation_function(
-                        (nn->in.data[n1 + idx_n1] + nn->in.data[n1 + idx_b]),   // n + b
-                        nn->in.data[n1 + idx_b + count_N1]                      // k
+            nn->in.data[n1 + idx_n1 + count_N1] = nn->fn_activation_function(
+                        (nn->in.data[n1 + idx_n1] + nn->in.data[n1 + idx_b])   // n + b
                     );
         }
 
@@ -310,11 +263,6 @@ void fwd_pass(NN* nn)
 }
 
 
-// Apply softmax to output layer
-void softmax(NN* nn)
-{
-    // @todo
-}
 
 
 // Retrieve data from ouput layer in NN and apply function to make it probabilistic
@@ -327,11 +275,6 @@ void rtr_data(NN* nn, uint64_t dst_len, double* dst)
 }
 
 
-// Calculate cost function
-void cost(NN* nn, uint64_t correct_len, double* correct, uint64_t dst_len, double* dst)
-{
-    // @todo
-}
 
 
 // Do backpropagation
@@ -339,50 +282,4 @@ void bck_prop(NN* nn, uint64_t cost_len, double* cost_vector)
 {
     // @todo
 }
-
-
-
-// ──────────────────────────────────── MAIN CODE
-
-int main( void)
-{
-    srand(time(NULL));
-
-    NN nn;
-    uint32_t layers[] = {
-        2, 2
-    };
-    uint64_t len = sizeof(layers)/sizeof(uint32_t);
-
-    init_nn(&nn, 1, len, layers, 2);
-
-    printf("NN: ");
-    for (uint64_t i = 0; i < nn.meta.len; ++i) {
-        printf("%lu ", nn.meta.layers[i]);
-    }
-    printf("\n");
-
-    double input[] = { 1, -1 };
-
-
-    set_input(&nn, 1, input);
-    print_nn(&nn);
-    fwd_pass(&nn);
-
-    double output[2];
-    uint64_t out_len = sizeof(output)/sizeof(double);
-    rtr_data(&nn, out_len, output);
-
-    printf("result:\n");
-    for (uint64_t i = 0; i < out_len; ++i)
-    {
-        printf("    %lu: %lf\n", i, output[i]);
-    }
-    printf("/result\n");
-
-
-    free_nn(&nn);
-    return 0;
-}
-
 
