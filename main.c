@@ -69,6 +69,8 @@ static const double DOUBLE_ASYMPTOTE_BOT = -DBL_MAX / 2.0;
 //
 double activation_function(double x, double k)
 {
+    // @fixme:  make the function less steeper for large 'k'
+    //          f.e.: change it to k/2M, or something like that
     return ((
         (double)
         DOUBLE_ASYMPTOTE_TOP                            //        M_top
@@ -93,6 +95,10 @@ double activation_function(double x, double k)
 double activation_function_dx(double x, double k)
 {
     // @todo: implement ds/dx
+    //
+    // Actually, I am not really satisfied with current activation function
+    // because for large 'k' it's too steep.
+    //
     double e = exp(k * x);
     return DOUBLE_ASYMPTOTE_TOP * (
             (double)(k * e)
@@ -124,14 +130,14 @@ bool init_nn(NN* nn, uint32_t input, const uint64_t len, uint32_t* layers, uint3
     {
         if (i == 0)
         {
-            data_len += input * layers[i] + layers[i] * 3;
+            data_len += input * layers[i] + layers[i] * 4;
         }
         else
         {
-            data_len += layers[i - 1] * layers[i] + layers[i] * 3;
+            data_len += layers[i - 1] * layers[i] + layers[i] * 4;
         }
     }
-    data_len += len > 0 ? layers[len - 1] * output + output * 3: output * 3;
+    data_len += len > 0 ? layers[len - 1] * output + output * 4: output * 4;
     
     printf("allocating %zu of uint32\n", layer_count);
     nn->meta.len = layer_count;
@@ -144,7 +150,7 @@ bool init_nn(NN* nn, uint32_t input, const uint64_t len, uint32_t* layers, uint3
     if (!nn->meta.layers || !nn->in.data)
     {
         fprintf(stderr, "Error! Cannot allocate enough memory\n");
-        return 0;
+        return 1;
     }
 
     printf("allocated, setting the neural network\n");
@@ -159,9 +165,9 @@ bool init_nn(NN* nn, uint32_t input, const uint64_t len, uint32_t* layers, uint3
     printf("randomizing nn\n");
     for (uint64_t i = 0; i < nn->in.len; ++i)
     {
-        nn->in.data[i] = random_double(-DBL_MIN/2, DBL_MAX/2);
+        nn->in.data[i] = random_double(-10, 10);// (-DBL_MIN/2, DBL_MAX/2);
     }
-    return nn;
+    return 0;
 }
 
 
@@ -178,19 +184,31 @@ void free_nn(NN* nn)
 
 // ────────────────────────────────────
 
+void print_nn(NN* nn)
+{
+    printf("NN:\n");
+    for (uint64_t i = 0; i < nn->in.len; ++i)
+    {
+        printf("    %.2lu: %lf\n", i, nn->in.data[i]);
+    }
+}
+
 // set input layer
-void set_input(NN* nn, uint64_t len, double* data)
+bool set_input(NN* nn, uint64_t len, double* data)
 {
     if (nn->meta.layers[0] != len)
     {
         fprintf(stderr, "set_input: error: input.len != actual number of input neurons\n");
-        return;
+        return 1;
     }
+    printf("input set to:");
     for (uint64_t i = 0; i < len; ++i)
     {
         // `nn->in.data` starts with first input layer, therefore this is ok
         nn->in.data[i] = data[i];
+        printf("    %lf\n", i, nn->in.data[i]);
     }
+    return 0;
 }
 
 // Foward pass
@@ -199,28 +217,30 @@ void fwd_pass(NN* nn)
     uint64_t len_L = nn->meta.len; // number of layers
 
 
-    // 
-    // the memory could be optimalized here,
-    // i think that only one counter would be
-    // enough, but for now, i will keep it like that...
     //
-    uint32_t count_N0;  // raw neurons
-    uint32_t count_N1;  // biases
-                        // 'k' parameter (for activation function)
-                        // processed neurons (after activ. func.)
-                        // weights
-
+    // These store number of neurons in a source and target layer.
+    //
+    //      `count_N0` ...  stores number of neurons in the previous layer
+    //      `count_N1` ...  stores number of neurons in the next layer
+    //
+    // From these two, the memory layout of weights, biases and pre-activation layers.
+    //
+    uint32_t count_N0; 
+    uint32_t count_N1;  
     
-    // inside nn's data
+    // inside of the network's data
     uint64_t data_len = nn->in.len;
     uint64_t idx_base = 0;
 
-    for (uint64_t l = 0; l < len_L - 1; --l)
+    for (uint64_t l = 0; l < len_L - 1; ++l)
     {
+        printf("Layer: %lu/%lu\n", l + 1, len_L - 1);   
 
         // because there's for each neuron: 1 bias, 1 result of act. func. & 'k' parameter
         count_N0 = nn->meta.layers[l];
         count_N1 = nn->meta.layers[l + 1];
+
+        printf("    N0 = %lu\n    N1 = %lu\n", count_N0, count_N1);
 
         uint64_t idx_n0 = idx_base;                             // index of actual neuron layer
         uint64_t idx_w  = idx_base + count_N0;                  // index of weights
@@ -228,10 +248,15 @@ void fwd_pass(NN* nn)
         uint64_t idx_n1 = idx_w + (2 * count_N1);               // index of the next pre-activated neuron layer
                                                                 //          (before activation_function)
 
+        printf("    idx_n0 = %lu\n", idx_n0);
+        printf("    idx_w  = %lu\n", idx_w);
+        printf("    idx_b  = %lu\n", idx_b);
+        printf("    idx_n1 = %lu\n", idx_n1);
+
         // 
         // preparing next neuron layer for sum of values from previous layer
         //
-        for (int n1 = 0; n1 < count_N1 && n1 < data_len; ++n1)
+        for (int n1 = 0; n1 < count_N1; ++n1)
         {
             nn->in.data[n1 + idx_n1] = 0;
         }
@@ -239,21 +264,24 @@ void fwd_pass(NN* nn)
 
         // 
         // ===========================
-        // MATRIX N→W→N CALCULATION
+        // MATRIX N-W-N CALCULATION
         // ===========================
         //
         // previous layer's neuron
-        for (int n0 = 0; n0 < count_N0 && n0 + idx_n0 < data_len; ++n0)
+        for (int n0 = 0; n0 < count_N0; ++n0)
         {
+            /* printf("    n0 = %lu (~%f)\n", n0, nn->in.data[n0 + idx_n0]); */
             // next layer's neuron
-            for (int n1 = 0; n1 < count_N1 && n1 + idx_n1 < data_len; ++n1)
+            for (int n1 = 0; n1 < count_N1; ++n1)
             {
-                // -------------------------------------------------------------------------------------------  next target layer of neurons, these neurons store values before applying activ. func.
-                // |                         -----------------------------------------------------------------  value of the previous layer (values from activation function)
-                // |                         |                         ---------------------------------------  weights between these two layers
-                // |                         |                         |       -------------------------------  target pre-activated neuron in the next layer
-                // |                         |                         |       |    --------------------------  points to the first weight stored in this "weight layer"
-                // |                         |                         |       |    |          ---------------  shifts pointer of weights to group of weights of the appropriate neuron
+                /* printf("        d[n1] += d[n0] * d[w = %lu]=~ %lf\n", n0, nn->in.data[n0 + idx_n0], n1 + idx_w + (n1 * count_N1), nn->in.data[n1 + idx_w + (n1 * count_N1)]); */
+                // 
+                // -------------------------------------------------------------------------------------  next target layer of neurons, these neurons store values before applying activ. func.
+                // |                         -----------------------------------------------------------  value of the previous layer (values from activation function)
+                // |                         |                         ---------------------------------  weights between these two layers
+                // |                         |                         |       -------------------------  target pre-activated neuron in the next layer
+                // |                         |                         |       |    --------------------  points to the first weight stored in this "weight layer"
+                // |                         |                         |       |    |          ---------  shifts pointer of weights to group of weights of the appropriate neuron
                 // |                         |                         |       |    |          |      
                 // V                         V                         V       V    V          V      
                 // pre-activation layer  +=  prevous activated layer * weights[n1 + base_idx + offset]
@@ -266,19 +294,51 @@ void fwd_pass(NN* nn)
         // ADD BIASES AND APPLYING ACTIVATION FUNCTION
         // ===========================================
         //
-        for (int n1 = 0; n1 + idx_n1 < count_N1; ++n1)
+        for (int n1 = 0; n1 < count_N1; ++n1)
         {
-            // @todo: implement 'b' and 'k' biases with application of activation function
+            // set neuron layer *after* activation
+            // n1 (index) + offset (idx_n1 + count_N1)
+            nn->in.data[n1 + idx_n1 + count_N1] = activation_function(
+                        (nn->in.data[n1 + idx_n1] + nn->in.data[n1 + idx_b]),   // n + b
+                        nn->in.data[n1 + idx_b + count_N1]                      // k
+                    );
         }
+
+        // set next base
+        idx_base = idx_n1 + count_N1;
     }
 }
 
-// Retrieve data from ouput layer in NN and apply function to make it probabilistic
-void rtr_data(NN* nn, uint64_t bufsize, double* dst)
+
+// Apply softmax to output layer
+void softmax(NN* nn)
 {
-    // @todo: softmax, output data retrieve
+    // @todo
 }
 
+
+// Retrieve data from ouput layer in NN and apply function to make it probabilistic
+void rtr_data(NN* nn, uint64_t dst_len, double* dst)
+{
+    for (uint64_t i = 0, max = nn->meta.layers[nn->meta.len - 1]; i < dst_len && i < max; ++i)
+    {
+        dst[i] = nn->in.data[nn->in.len - max + i];
+    }
+}
+
+
+// Calculate cost function
+void cost(NN* nn, uint64_t correct_len, double* correct, uint64_t dst_len, double* dst)
+{
+    // @todo
+}
+
+
+// Do backpropagation
+void bck_prop(NN* nn, uint64_t cost_len, double* cost_vector)
+{
+    // @todo
+}
 
 
 
@@ -302,10 +362,24 @@ int main( void)
     }
     printf("\n");
 
-    double input[] = { 0, -3.5, 2.5, 1 };
+    double input[] = { 1, -1 };
 
-    set_input(&nn, 2, input);
+
+    set_input(&nn, 1, input);
+    print_nn(&nn);
     fwd_pass(&nn);
+
+    double output[2];
+    uint64_t out_len = sizeof(output)/sizeof(double);
+    rtr_data(&nn, out_len, output);
+
+    printf("result:\n");
+    for (uint64_t i = 0; i < out_len; ++i)
+    {
+        printf("    %lu: %lf\n", i, output[i]);
+    }
+    printf("/result\n");
+
 
     free_nn(&nn);
     return 0;
