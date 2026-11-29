@@ -14,20 +14,22 @@ double random_double(double min, double max)
 // Modified sigmoid, follows formula:
 //
 //
-//           MAX          MAX
-//  y = ~~~~~~~~~~~~~~ - ~~~~~ 
-//        1 + e^-x         2
+//           MAX          MAX      MAX * e^x       MAX
+//  y = ────────────── - ───── = ────────────── - ─────
+//        1 + e^-x         2        1 + e^x         2
 //
 //
-// Where `MAX` is maximum value of type `double`.
+// Where `MAX` is the maximum value of type `double`.
 //
 double default_fn_activation_function(double x)
 {
+    double e = exp(x);
     return
+        DOUBLE_ASYMPTOTE_TOP *
         ((double)
-            DOUBLE_ASYMPTOTE_TOP
+            e
             /
-            (1 + 1/exp(x))
+            (1 + e)
             ) -
         ((double)
                 DOUBLE_ASYMPTOTE_TOP
@@ -37,29 +39,68 @@ double default_fn_activation_function(double x)
 }
 
 
-// differentiated sigmoid
+// 
+// Differentiated `default_dfn_activation_function(x)`, follows formula:
+//
+//  y = MAX * s - MAX * s^2
+//
+//  Where `MAX` is the maximum value of type `double` and `s` is:
+//
+//          1
+//  s = ──────────
+//       1 + e^x
+//
+// 
 double default_dfn_activation_function(double x)
 {
+    double e = exp(x);
+    double s = 1 / (1 + e);
+    return
+        ((double)
+         DOUBLE_ASYMPTOTE_TOP * s
+         -
+         DOUBLE_ASYMPTOTE_TOP * pow(s, 2)
+         );
 }
 
-// cost
-double default_fn_cost(double x)
+
+// basic square cost
+void default_fn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct)
+{
+    if (dst_n != n && n != correct_n)
+    {
+        fprintf(stderr, "Error: cost function requires all buffers to be equal size\n");
+        return;
+    }
+    
+    for (uint64_t i = 0; i < n; ++i)
+    {
+        dst[i] = pow(correct[i] - data[i], 2); 
+    }
+}
+
+
+void default_dfn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct)
+{
+    if (dst_n != n && n != correct_n)
+    {
+        fprintf(stderr, "Error: differentiated cost function requires all buffers to be equal size\n");
+        return;
+    }
+    
+    for (uint64_t i = 0; i < n; ++i)
+    {
+        dst[i] = 2 * (correct[i] - data[i]); 
+    }
+}
+
+
+void default_fn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
 {
 }
 
-// differentiated cost
-double default_dfn_cost(double x)
-{
-}
 
-// softmax
-double default_fn_softmax(double x)
-{
-}
-
-
-// differentiated softmax
-double default_dfn_softmax(double x)
+void default_dfn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
 {
 }
 
@@ -110,7 +151,7 @@ bool init_nn(NN* nn, uint32_t input, const uint64_t len, uint32_t* layers, uint3
     printf("allocated, setting the neural network\n");
     for (uint64_t i = 0; i < len; ++i)
     {
-        printf("L:%lu (%lu)\n", layers[i], i);
+        printf("L:%u (%lu)\n", layers[i], i);
         nn->meta.layers[i+1] = layers[i];
     }
     nn->meta.layers[0] = input;
@@ -160,7 +201,7 @@ bool set_input(NN* nn, uint64_t len, double* data)
     {
         // `nn->in.data` starts with first input layer, therefore this is ok
         nn->in.data[i] = data[i];
-        printf("    %lf\n", i, nn->in.data[i]);
+        printf("    [%lu]: %lf\n", i, nn->in.data[i]);
     }
     return 0;
 }
@@ -194,12 +235,12 @@ void fwd_pass(NN* nn)
         count_N0 = nn->meta.layers[l];
         count_N1 = nn->meta.layers[l + 1];
 
-        printf("    N0 = %lu\n    N1 = %lu\n", count_N0, count_N1);
+        printf("    N0 = %u\n    N1 = %u\n", count_N0, count_N1);
 
         uint64_t idx_n0 = idx_base;                             // index of actual neuron layer
         uint64_t idx_w  = idx_base + count_N0;                  // index of weights
         uint64_t idx_b  = idx_w + count_N0 * count_N1;          // index of biases
-        uint64_t idx_n1 = idx_w + (2 * count_N1);               // index of the next pre-activated neuron layer
+        uint64_t idx_n1 = idx_w + count_N1;                     // index of the next pre-activated neuron layer
                                                                 //          (before activation_function)
 
         printf("    idx_n0 = %lu\n", idx_n0);
@@ -210,7 +251,7 @@ void fwd_pass(NN* nn)
         // 
         // preparing next neuron layer for sum of values from previous layer
         //
-        for (int n1 = 0; n1 < count_N1; ++n1)
+        for (uint32_t n1 = 0; n1 < count_N1; ++n1)
         {
             nn->in.data[n1 + idx_n1] = 0;
         }
@@ -222,11 +263,11 @@ void fwd_pass(NN* nn)
         // ===========================
         //
         // previous layer's neuron
-        for (int n0 = 0; n0 < count_N0; ++n0)
+        for (uint32_t n0 = 0; n0 < count_N0; ++n0)
         {
             /* printf("    n0 = %lu (~%f)\n", n0, nn->in.data[n0 + idx_n0]); */
             // next layer's neuron
-            for (int n1 = 0; n1 < count_N1; ++n1)
+            for (uint32_t n1 = 0; n1 < count_N1; ++n1)
             {
                 /* printf("        d[n1] += d[n0] * d[w = %lu]=~ %lf\n", n0, nn->in.data[n0 + idx_n0], n1 + idx_w + (n1 * count_N1), nn->in.data[n1 + idx_w + (n1 * count_N1)]); */
                 // 
@@ -248,12 +289,12 @@ void fwd_pass(NN* nn)
         // ADD BIASES AND APPLYING ACTIVATION FUNCTION
         // ===========================================
         //
-        for (int n1 = 0; n1 < count_N1; ++n1)
+        for (uint32_t n1 = 0; n1 < count_N1; ++n1)
         {
             // set neuron layer *after* activation
             // n1 (index) + offset (idx_n1 + count_N1)
             nn->in.data[n1 + idx_n1 + count_N1] = nn->fn_activation_function(
-                        (nn->in.data[n1 + idx_n1] + nn->in.data[n1 + idx_b])   // n + b
+                        (nn->in.data[n1 + idx_n1] + nn->in.data[n1 + idx_b])   // wn + b
                     );
         }
 
@@ -282,4 +323,9 @@ void bck_prop(NN* nn, uint64_t cost_len, double* cost_vector)
 {
     // @todo
 }
+
+
+
+
+
 

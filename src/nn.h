@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
-#include <stdbool.h>
 #include <float.h>
 #include <math.h>
 #include <time.h>
@@ -39,17 +38,19 @@ typedef struct {
     } in;
 
     // functions:
-    double (*fn_activation_function)(double);       // = default_fn_activation_function
-    double (*fn_cost)(double);                      // = default_fn_cost
-    double (*fn_softmax)(double);                   // = default_fn_softmax
+    double  (*fn_activation_function) (double x); // = default_fn_activation_function
+    double  (*dfn_activation_function)(double x); // = default_dfn_activation_function
 
-    // differentiated functions:
-    double (*dfn_activation_function)(double);      // = default_dfn_activation_function
-    double (*dfn_cost)(double);                     // = default_dfn_cost
-    double (*dfn_softmax)(double);                  // = default_dfn_softmax
+    void    (*fn_cost) (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // = default_fn_cost
+    void    (*dfn_cost)(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // = default_dfn_cost
+
+    void    (*fn_softmax) (uint64_t dst_n, double* dst, uint64_t n, double* data); //  = default_fn_softmax
+    void    (*dfn_softmax)(uint64_t dst_n, double* dst, uint64_t n, double* data); //  = default_dfn_softmax
 } NN;
 
 
+
+typedef _Bool bool;
 
 
 // 
@@ -74,7 +75,7 @@ void print_nn(NN* nn);
 bool set_input(NN* nn, uint64_t len, double* data);
 void fwd_pass(NN* nn);
 void rtr_data(NN* nn, uint64_t dst_len, double* dst);
-void bck_prop(NN* nn, uint64_t cost_len, double* cost_vector);
+void bck_prop(NN* nn, uint64_t correct_len, double* correct_vector);
 
 
 
@@ -84,23 +85,12 @@ void bck_prop(NN* nn, uint64_t cost_len, double* cost_vector);
 double random_double(double min, double max);
 
 
-// 
-// Modified sigmoid, follows formula:
-//
-//
-//           MAX          MAX
-//  y = ~~~~~~~~~~~~~~ - ~~~~~ 
-//        1 + e^-x         2
-//
-//
-// Where `MAX` is maximum value of type `double`.
-//
-double default_fn_activation_function(double n); // modified sigmoid
-double default_fn_cost(double n); // cost
-double default_fn_softmax(double n); // softmax
-double default_dfn_activation_function(double n); // differentiated modified sigmoid
-double default_dfn_cost(double n); // differentiated cost
-double default_dfn_softmax(double n); // differentiated softmax
+double  default_fn_activation_function (double n);   // modified sigmoid
+double  default_dfn_activation_function(double n);   // differentiated modified sigmoid
+void    default_fn_cost     (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // cost
+void    default_dfn_cost    (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // differentiated cost
+void    default_fn_softmax  (uint64_t dst_n, double* dst, uint64_t n, double* data); // softmax
+void    default_dfn_softmax (uint64_t dst_n, double* dst, uint64_t n, double* data); // differentiated softmax
 
 
 #endif//NN_H
