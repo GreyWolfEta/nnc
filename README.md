@@ -11,3 +11,8 @@ This project is developed for seminar of mathematics of neural networks. It can 
 cc nob.c -o nob
 ./nob
 ```
+
+
+# [!] Still Developed
+
+This repository is still developed and the neural network is not working currently.
