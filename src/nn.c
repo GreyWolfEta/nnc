@@ -65,43 +65,50 @@ double default_dfn_activation_function(double x)
 
 
 // basic square cost
-void default_fn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct)
+// returns pointer to output, NULL if error
+double* default_fn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct)
 {
     if (dst_n != n && n != correct_n)
     {
         fprintf(stderr, "Error: cost function requires all buffers to be equal size\n");
-        return;
+        return NULL;
     }
     
     for (uint64_t i = 0; i < n; ++i)
     {
         dst[i] = pow(correct[i] - data[i], 2); 
     }
+    return dst;
 }
 
 
-void default_dfn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct)
+// returns pointer to output, NULL if error
+double* default_dfn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct)
 {
     if (dst_n != n && n != correct_n)
     {
         fprintf(stderr, "Error: differentiated cost function requires all buffers to be equal size\n");
-        return;
+        return NULL;
     }
     
     for (uint64_t i = 0; i < n; ++i)
     {
         dst[i] = 2 * (correct[i] - data[i]); 
     }
+    return dst;
 }
 
 
-void default_fn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
+// returns pointer to output, NULL if error
+double* default_fn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
 {
+    return data;
 }
 
-
-void default_dfn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
+// returns pointer to output, NULL if error
+double* default_dfn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
 {
+    return data;
 }
 
 

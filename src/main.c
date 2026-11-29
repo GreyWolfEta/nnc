@@ -11,7 +11,14 @@ int main( void)
 
     NN nn;
     init_nn(&nn, 2, layers_len, layers, 2);
-    
+
+
+    double input[] = {};
+    double input_len = sizeof(input)/sizeof(double);
+    double output[2];
+   
+
+
     free_nn(&nn);
     return 0;
 }

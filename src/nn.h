@@ -41,11 +41,11 @@ typedef struct {
     double  (*fn_activation_function) (double x); // = default_fn_activation_function
     double  (*dfn_activation_function)(double x); // = default_dfn_activation_function
 
-    void    (*fn_cost) (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // = default_fn_cost
-    void    (*dfn_cost)(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // = default_dfn_cost
+    double* (*fn_cost) (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // = default_fn_cost
+    double* (*dfn_cost)(uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // = default_dfn_cost
 
-    void    (*fn_softmax) (uint64_t dst_n, double* dst, uint64_t n, double* data); //  = default_fn_softmax
-    void    (*dfn_softmax)(uint64_t dst_n, double* dst, uint64_t n, double* data); //  = default_dfn_softmax
+    double* (*fn_softmax) (uint64_t dst_n, double* dst, uint64_t n, double* data); //  = default_fn_softmax
+    double* (*dfn_softmax)(uint64_t dst_n, double* dst, uint64_t n, double* data); //  = default_dfn_softmax
 } NN;
 
 
@@ -87,10 +87,10 @@ double random_double(double min, double max);
 
 double  default_fn_activation_function (double n);   // modified sigmoid
 double  default_dfn_activation_function(double n);   // differentiated modified sigmoid
-void    default_fn_cost     (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // cost
-void    default_dfn_cost    (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // differentiated cost
-void    default_fn_softmax  (uint64_t dst_n, double* dst, uint64_t n, double* data); // softmax
-void    default_dfn_softmax (uint64_t dst_n, double* dst, uint64_t n, double* data); // differentiated softmax
+double* default_fn_cost     (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // cost
+double* default_dfn_cost    (uint64_t dst_n, double* dst, uint64_t n, double* data, uint64_t correct_n, double* correct); // differentiated cost
+double* default_fn_softmax  (uint64_t dst_n, double* dst, uint64_t n, double* data); // softmax
+double* default_dfn_softmax (uint64_t dst_n, double* dst, uint64_t n, double* data); // differentiated softmax
 
 
 #endif//NN_H
