@@ -38,29 +38,23 @@ double default_fn_activation_function(double x)
             );
 }
 
-
-// 
+//
 // Differentiated `default_dfn_activation_function(x)`, follows formula:
 //
-//  y = MAX * s - MAX * s^2
-//
+//              MAX
+//  y = ────────────────────
+//       e^x * (1 + e^-x)^2
+// 
 //  Where `MAX` is the maximum value of type `double` and `s` is:
 //
-//          1
-//  s = ──────────
-//       1 + e^x
-//
-// 
 double default_dfn_activation_function(double x)
 {
-    double e = exp(x);
-    double s = 1 / (1 + e);
-    return
-        ((double)
-         DOUBLE_ASYMPTOTE_TOP * s
-         -
-         DOUBLE_ASYMPTOTE_TOP * pow(s, 2)
-         );
+    double e = 1.0 / exp(x);
+    return ((double)
+            (DOUBLE_ASYMPTOTE_TOP * e)
+            /
+            pow(1 + e, 2);
+            );
 }
 
 
