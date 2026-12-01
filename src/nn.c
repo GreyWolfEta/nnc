@@ -93,9 +93,19 @@ double* default_dfn_cost(uint64_t dst_n, double* dst, uint64_t n, double* data, 
 }
 
 
+// @todo: implement softmax
 // returns pointer to output, NULL if error
 double* default_fn_softmax(uint64_t dst_n, double* dst, uint64_t n, double* data)
 {
+    if (dst_n != n)
+    {
+        fprintf(stderr, "Error: softmax function requires all bufers to be equal size\n");
+        return NULL;
+    }
+    double sum = 0;
+    for (uint64_t i = 0; i < n; ++i)
+    {
+    }
     return data;
 }
 
@@ -320,12 +330,23 @@ void rtr_data(NN* nn, uint64_t dst_len, double* dst)
 
 
 // Do backpropagation
-void bck_prop(NN* nn, uint64_t cost_len, double* cost_vector)
+void bck_prop(NN* nn, uint64_t d_cost_len, double* d_cost_vector)
 {
-    // @todo
+    if (nn->meta.layers[nn->meta.len - 1] != d_cost_len)
+    {
+        fprintf(stderr, "Error: invalid cost vector's length\n");
+        return;
+    }
+
+    // need litle bit of storage memory there...
+    //      ...just enough to fit the whole network :D
+    double* dnn = (double*)malloc(sizeof(double) * nn->in.len); // storage for gradient calculation, resp. partial derivations
+
+    for (uint64_t l = nn->meta.len; l > 1; --l)
+    {
+        // @todo
+    }   
 }
-
-
 
 
 

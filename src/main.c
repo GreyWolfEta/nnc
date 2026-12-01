@@ -13,10 +13,14 @@ int main( void)
     init_nn(&nn, 2, layers_len, layers, 2);
 
 
-    double input[] = {};
+    double input[] = { 1, -1 };
     double input_len = sizeof(input)/sizeof(double);
     double output[2];
    
+    set_input(&nn, input_len, intput);
+    fwd_pass(&nn);
+    rtr_data(&nn, 2, output);
+    
 
 
     free_nn(&nn);

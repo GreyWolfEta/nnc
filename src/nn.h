@@ -75,7 +75,10 @@ void print_nn(NN* nn);
 bool set_input(NN* nn, uint64_t len, double* data);
 void fwd_pass(NN* nn);
 void rtr_data(NN* nn, uint64_t dst_len, double* dst);
-void bck_prop(NN* nn, uint64_t correct_len, double* correct_vector);
+void bck_prop(NN* nn, uint64_t d_cost_len, double* d_cost_vector);
+void train(NN* nn, uint64_t correct_len, double* correct_matrix); // ex.: 2 input, 3 output, 3 tests -> Mat5x3 (rol-major, 2+3 i/o x 3 tests): 
+                                                                  //    correct_len    = 15
+                                                                  //    correct_matrix = &{ I1, I1, O1, O1, O1, I2, I2, O2, O2, O2, I3, I3, O3, O3, O3 }
 
 
 
