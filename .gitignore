@@ -3,3 +3,4 @@ tags
 bin/
 nob
 nob.old
+*.#*
