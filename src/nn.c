@@ -270,8 +270,23 @@ void fwd_pass(NN* nn)
 
         // 
         // ===========================
-        // MATRIX N-W-N CALCULATION
+        //  MATRIX N-W-N CALCULATION
         // ===========================
+        //
+        //      The weight matrix is stored with all the vectors at one place together (nn->in.data). Matricies are row-major and
+        //  rows are stored next to each other just as vectors are. For example, suppose a small neural network containing three
+        //  layers with just six neurons:
+        //          
+        //                             
+        //            N -+-- O  
+        //          /   X  /      I ... input           -, /, \, X, + ... wires
+        //        I-- N   X       N ... neuron
+        //          \   X  \      O ... output
+        //            N -+-- O                                                  ,   
+        //                      
+        // 
+        //  is encoded as: `IWWWNNNZZZWWWWWWOOZZ`, where series of Z represents previous neuron vector, but after activation function,
+        //  and series of W represents weights.
         //
         // previous layer's neuron
         for (uint32_t n0 = 0; n0 < count_N0; ++n0)
@@ -282,12 +297,12 @@ void fwd_pass(NN* nn)
             {
                 /* printf("        d[n1] += d[n0] * d[w = %lu]=~ %lf\n", n0, nn->in.data[n0 + idx_n0], n1 + idx_w + (n1 * count_N1), nn->in.data[n1 + idx_w + (n1 * count_N1)]); */
                 // 
-                // -------------------------------------------------------------------------------------  next target layer of neurons, these neurons store values before applying activ. func.
-                // |                         -----------------------------------------------------------  value of the previous layer (values from activation function)
-                // |                         |                         ---------------------------------  weights between these two layers
-                // |                         |                         |       -------------------------  target pre-activated neuron in the next layer
-                // |                         |                         |       |    --------------------  points to the first weight stored in this "weight layer"
-                // |                         |                         |       |    |          ---------  shifts pointer of weights to group of weights of the appropriate neuron
+                // --------------------------------------------------------------------------------  next target layer of neurons, these neurons store values before applying activ. func.
+                // |                         ------------------------------------------------------  value of the previous layer (values from activation function)
+                // |                         |                         ----------------------------  weights between these two layers
+                // |                         |                         |       --------------------  target pre-activated neuron in the next layer
+                // |                         |                         |       |    ---------------  points to the first weight stored in this "weight layer"
+                // |                         |                         |       |    |          ----  shifts pointer of weights to group of weights of the appropriate neuron
                 // |                         |                         |       |    |          |      
                 // V                         V                         V       V    V          V      
                 // pre-activation layer  +=  prevous activated layer * weights[n1 + base_idx + offset]
@@ -296,9 +311,9 @@ void fwd_pass(NN* nn)
         }
 
         // 
-        // ===========================================
-        // ADD BIASES AND APPLYING ACTIVATION FUNCTION
-        // ===========================================
+        // ==============================================
+        //  ADD BIASES AND APPLYING ACTIVATION FUNCTION
+        // ==============================================
         //
         for (uint32_t n1 = 0; n1 < count_N1; ++n1)
         {
@@ -329,6 +344,14 @@ void rtr_data(NN* nn, uint64_t dst_len, double* dst)
 
 
 
+// 
+// @idea:   What if I store all differentiations and after that I would add it to neural network?
+//          It will change a little bit, because instead of calculate gradient and then add it to network,
+//          it would use the same network with the same weights & biases and then change it.
+//          Another advatage: I could use pthreads to speed up training.
+//                                                               
+//                                                               (not implemented yet though)
+//
 // Do backpropagation
 void bck_prop(NN* nn, uint64_t d_cost_len, double* d_cost_vector)
 {
@@ -342,10 +365,29 @@ void bck_prop(NN* nn, uint64_t d_cost_len, double* d_cost_vector)
     //      ...just enough to fit the whole network :D
     double* dnn = (double*)malloc(sizeof(double) * nn->in.len); // storage for gradient calculation, resp. partial derivations
 
+
     for (uint64_t l = nn->meta.len; l > 1; --l)
     {
-        // @todo
-    }   
+        // counting backwards (from max to 0)
+        uint64_t idx_base = nn->in.len - 1;
+        uint64_t idx_z1 = idx_base - countN1 + 1;
+        uint64_t idx_n1 = idx_z1 - countN1;
+
+        for (uint64_t n = 0, m = nn->meta.layers[l]; n < m; ++n)
+        {
+            // @todo
+            // activated neuron:
+            // pre-activated neuron:
+            // weights:
+            // bias:
+            //                              ... oh, i cant think
+            //                                      lets use modern technology
+            //                                              called paper & pencil
+            //                                                            next time :)
+        }
+    }
+    
+    free(dnn);
 }
 
 
