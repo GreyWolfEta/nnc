@@ -17,12 +17,10 @@ int main( void)
     double input_len = sizeof(input)/sizeof(double);
     double output[2];
    
-    set_input(&nn, input_len, intput);
+    set_input(&nn, input_len, input);
     fwd_pass(&nn);
     rtr_data(&nn, 2, output);
     
-
-
     free_nn(&nn);
     return 0;
 }

@@ -53,7 +53,7 @@ double default_dfn_activation_function(double x)
     return ((double)
             (DOUBLE_ASYMPTOTE_TOP * e)
             /
-            pow(1 + e, 2);
+            pow(1 + e, 2)
             );
 }
 
@@ -306,7 +306,7 @@ void fwd_pass(NN* nn)
                 // |                         |                         |       |    |          |      
                 // V                         V                         V       V    V          V      
                 // pre-activation layer  +=  prevous activated layer * weights[n1 + base_idx + offset]
-                nn->in.data[n1 + idx_n1] += nn->in.data[n0 + idx_n0] * nn->in.data[n1 + idx_w + n1 * count_N1];
+                nn->in.data[n1 + idx_n1] += nn->in.data[n0 + idx_n0] * nn->in.data[n1 + idx_w + n0 * count_N1];
             }
         }
 
@@ -344,16 +344,8 @@ void rtr_data(NN* nn, uint64_t dst_len, double* dst)
 
 
 
-// 
-// @idea:   What if I store all differentiations and after that I would add it to neural network?
-//          It will change a little bit, because instead of calculate gradient and then add it to network,
-//          it would use the same network with the same weights & biases and then change it.
-//          Another advatage: I could use pthreads to speed up training.
-//                                                               
-//                                                               (not implemented yet though)
-//
 // Do backpropagation
-void bck_prop(NN* nn, uint64_t d_cost_len, double* d_cost_vector)
+void bck_prop(NN* nn, double *dnn, uint64_t d_cost_len, double* d_cost_vector)
 {
     if (nn->meta.layers[nn->meta.len - 1] != d_cost_len)
     {
@@ -361,35 +353,76 @@ void bck_prop(NN* nn, uint64_t d_cost_len, double* d_cost_vector)
         return;
     }
 
-    // need litle bit of storage memory there...
-    //      ...just enough to fit the whole network :D
-    double* dnn = (double*)malloc(sizeof(double) * nn->in.len); // storage for gradient calculation, resp. partial derivations
-
-
-    for (uint64_t l = nn->meta.len; l > 1; --l)
+    for (uint64_t m = nn->meta.layers[nn->meta.len - 1]; m > 0; --m)
     {
-        // counting backwards (from max to 0)
-        uint64_t idx_base = nn->in.len - 1;
-        uint64_t idx_z1 = idx_base - countN1 + 1;
-        uint64_t idx_n1 = idx_z1 - countN1;
+        dnn[nn->in.len - m] = d_cost_vector[m];
+    }
 
-        for (uint64_t n = 0, m = nn->meta.layers[l]; n < m; ++n)
+    // counting backwards (from max to 0)
+    uint64_t idx_base = nn->in.len; // - 1;
+                                    //  This `- 1;` is not necessary, because I am already poiting to
+                                    //  first neuron but in non-existing memory. Later I am subtracting
+                                    //  countN1, which moves the "pointer" to the first neuron in that layer.
+                                    //  Otherwise it would point to the last item of previous layer.
+    
+    for (uint64_t l = nn->meta.len - 1; l > 0; --l)
+    {
+        uint64_t countN1 = nn->meta.layers[l];
+        uint64_t countN0 = nn->meta.layers[l - 1];
+
+        // z = neuron after  activation
+        // n = neuron before activation
+        //  z = s(n)
+        //
+        uint64_t idx_z1 = idx_base - countN1; // + 1;
+        uint64_t idx_n1 = idx_z1 - countN1;
+        uint64_t idx_b  = idx_n1 - countN1;
+        uint64_t idx_w  = idx_b - (countN1 * countN0);
+        uint64_t idx_z0 = idx_w - countN0;
+
+        for (uint64_t n1 = 0; n1 < countN1; ++n1)
         {
             // @todo
-            // activated neuron:
-            // pre-activated neuron:
-            // weights:
-            // bias:
+            double tmp_dn1 = dnn[idx_n1 + n1] = nn->dfn_activation_function(nn->in.data[idx_z1 + n1]) * nn->in.data[idx_z1 + n1];
+            dnn[idx_b + n1] = tmp_dn1;
+            
+            for (uint64_t n0 = 0; n0 < countN0; ++n0)
+            {
+                dnn[n1 + idx_w + n0 * countN1]  = tmp_dn1 * nn->in.data[idx_z0 + n0];
+                dnn[idx_z0 + n0]                = tmp_dn1 * nn->in.data[n1 + idx_w + n0 * countN1];
+            }
+
             //                              ... oh, i cant think
             //                                      lets use modern technology
             //                                              called paper & pencil
             //                                                            next time :)
         }
+
+        idx_base = idx_z0;
     }
-    
-    free(dnn);
 }
 
 
 
+// 
+// @idea:   What if I store all differentiations and after that I would add it to neural network?
+//          It will change a little bit, because instead of calculate gradient and then add it to network,
+//          it would use the same network with the same weights & biases and then change it.
+//          Another advatage: I could use pthreads to speed up training.
+//          Disadvatage: it would eat a lot of memory, but lets try it.
+//                                                               
+//                                                               (not implemented yet though)
+//
+void train(NN* nn, uint64_t correct_len, double* correct_matrix)
+{
+    // need litle bit of storage memory there...
+    //      ...just enough to fit two whole networks :D
+    double* dnn = (double*)malloc(sizeof(double) * nn->in.len * 2); // storage for gradient calculation, resp. partial derivations
+
+    
+
+    bck_prop(nn, dnn, cost_len, cost); // @todo: cost_len, cost undefined
+
+    free(dnn);
+}
 
